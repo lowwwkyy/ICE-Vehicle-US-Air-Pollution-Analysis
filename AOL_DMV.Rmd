@@ -1,0 +1,364 @@
+---
+title: "AOL_DMV"
+author: "okky"
+date: "2025-06-04"
+output:
+  pdf_document: default
+  df_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE,
+  warning = FALSE,    
+  message = FALSE,   
+  error = FALSE    )
+```
+
+### CLASS GROUP 1 DMV
+
+Okky Sudibyo Rades - 2701234567
+
+Marcello Evan Wijaya - 2701234567
+
+Hans Christian Soebroto - 2702298375
+
+Azka Farrel Keandra A. - 2702298652
+
+# ICE VEHICLE EFFECT ON THE US AIR POLLUTION
+
+An ICE (Internal Combustion Engine) vehicle is an automobile that generates power by burning fossil fuel such as gasoline and diesel. The vast majority of cars, trucks, even motorcycles that we ride is an ICE Vehicle. For over 100 years, these have been our primary way of transportation, yet this usage comes with a huge drawback. The process of burning fossil fuels makes ICE vehicles a primary contributor to air pollution, releasing harmful gases such as Carbon Monoxides (CO), Nitrogen Oxides (NOx), and Volatile Organic Compounds (VOC). These emissions not only can damage our environment but also pose serious risk to our health.
+
+```{r}
+library(openxlsx)
+library(ggplot2)
+library(dplyr)
+```
+These were the libraries necessary for analyzing the dataset for the code below.
+the plotly library is avoided due to error for knitting to pdf file because of its interactive nature
+
+
+
+# Retrieving Dataset
+```{r}
+setwd('C:/Okky/BINUSIAN/Semester 4/Data Mining/AOL')
+raw_data <- read.xlsx("national_state_sector_2002_2024_caps_21feb2025_tons.xlsx", sheet='State') 
+head(raw_data)
+```
+### Dataset is Collected from:
+
+[Dataset](https://www.epa.gov/air-emissions-inventories/air-pollutant-emissions-trends-data)  https://www.epa.gov/air-emissions-inventories/air-pollutant-emissions-trends-data
+
+This dataset is taken from the United States Environmental Protection Agency (EPA) with the main topic of Air Pollutant Emissions Trends Data, here we retrieve the  National and State EIS Sector CAPS Trends xlsx (5.71 Mb) And use the "State" sheets.
+
+# Creating a variable for focused year data (2019-2024) and focused sector on transportation
+```{r}
+year <- c('emissions2019', 'emissions2020', 'emissions2021', 'emissions2022', 'emissions2023', 'emissions2024')
+data_tahun <- raw_data[, c('State',"Pollutant",'Sector', 'State.FIPS', year)]
+sector <- c('Mobile - A ircraft',
+'Mobile - Commercial Marine Vessels',
+'Mobile - Locomotives',
+'Mobile - Non-Road Equipment - Diesel',
+'Mobile - Non-Road Equipment - Gasoline',
+'Mobile - Non-Road Equipment - Other',
+'Mobile - On-Road Diesel Heavy Duty Vehicles',
+'Mobile - On-Road Diesel Light Duty Vehicles',
+'Mobile - On-Road non-Diesel Heavy Duty Vehicles',
+'Mobile - On-Road non-Diesel Light Duty Vehicles'
+)
+
+head(data_tahun)
+```
+
+
+# Making new xlsx file for the focused data with only Transportation Sector in 2019-2024
+```{r}
+data_mobile <- data_tahun[data_tahun$Sector %in% sector, ]
+data_mobile$emissions2019 <- as.numeric(data_mobile$emissions2019)
+data_mobile$emissions2020 <- as.numeric(data_mobile$emissions2020)
+data_mobile$emissions2021 <- as.numeric(data_mobile$emissions2021)
+data_mobile$emissions2022 <- as.numeric(data_mobile$emissions2022)
+data_mobile$emissions2023 <- as.numeric(data_mobile$emissions2023)
+data_mobile$emissions2024 <- as.numeric(data_mobile$emissions2024)
+#head(data)
+
+sum(is.na(data_mobile))
+
+write.xlsx(data_mobile, file = "data_mobile.xlsx")
+```
+
+# Making another xlsx file for data with all sectors from the year 2019-2024
+```{r}
+data_all <- data_tahun
+data_all$emissions2019 <- as.numeric(data_all$emissions2019)
+data_all$emissions2020 <- as.numeric(data_all$emissions2020)
+data_all$emissions2021 <- as.numeric(data_all$emissions2021)
+data_all$emissions2022 <- as.numeric(data_all$emissions2022)
+data_all$emissions2023 <- as.numeric(data_all$emissions2023)
+data_all$emissions2024 <- as.numeric(data_all$emissions2024)
+#head(data)
+
+sum(is.na(data_all))
+
+write.xlsx(data_all, file = "data_all.xlsx")
+```
+
+# UNDERSTANDING ALL SECTORS
+```{r}
+unique(data_all$Sector)
+```
+### From all unique sectors above, it can be classified to 10 different unique sectors which include:
+1. Mobile: Emissions from vehicles and other engines that move (Cars, Planes, Submarines, etc).
+2. Fires: Emissions generated from the combustion of biomass in open environments. 3 type of this emission include Agricultural Field Burning, Prescribed Fires, and Wildfires.
+3. Fuel Combustion: This is a large category covering emissions from burning fuels (like coal, oil, natural gas, biomass) for energy. It's broken down by where the fuel is burned.
+4. Dust: These are sources where dust becomes airborne due to mechanical disturbance rather than a specific exhaust pipe (hence, "fugitive").
+5. Agriculture: This group covers emissions from farming and livestock operations.
+6. Industrial Processes: Emissions that are a direct result of an industrial process itself, not from burning fuel for power.
+7. Solvent: This category covers evaporative emissions from chemicals, which are a major source of Volatile Organic Compounds (VOCs).
+8. Waste Disposal: Emissions from landfills (methane), waste incinerators, and wastewater treatment plants.
+9. Commercial Cooking: Emissions, especially grease particles (particulate matter), from cooking in restaurants, particularly from charbroiling and deep-frying.
+10. Bulk Gasoline Terminals: Large storage facilities where gasoline is stored before being transported to individual gas stations. Emissions occur during loading/unloading and from tank "breathing."
+
+# FINDING EMISSIONS FROM EACH SECTORS IN 2024
+```{r}
+data_all_grouped <- data_all %>%
+  mutate(MainCategory = trimws(sub("-.*", "", Sector))) %>%
+  
+  group_by(MainCategory) %>%
+  summarise(total_2024 = sum(emissions2024, na.rm = TRUE)) %>%
+  
+  mutate(
+    percentage = round((total_2024 / sum(total_2024)) * 100, 2) 
+  ) %>%
+  arrange(desc(percentage))
+
+print(data_all_grouped)
+```
+
+# ROW CHART OF TOP 5 CONTRIBUTOR IN US AIR POLLUTION 2024 (Shown in the infographic poster)
+
+```{r}
+top5_data <- data_all_grouped %>%
+  slice_max(order_by = percentage, n = 5) %>%
+  mutate(MainCategory = ifelse(MainCategory == "Mobile", "Transportation", MainCategory))
+
+ggplot(top5_data, aes(x = reorder(MainCategory, percentage), y = percentage)) +
+  geom_col(fill = "steelblue") +
+  geom_text(
+    aes(label = paste0(percentage, "%")),
+    hjust = -0.1,          
+    size = 4
+  ) +
+  coord_flip() +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(
+    title = "TOP 5 POLLUTANT CONTRIBUTOR",
+    x = "Main Category",
+    y = "Percentage (%)"
+  ) +
+  theme_minimal()
+```
+
+
+### From Each Sectors, Mobile Sector (Transportation via ICE Vehicle) is the biggest contributor of air pollution totaling 30275014.9 Tonnes of emissions in 2024. It contributed a total 31.9% of all emissions from all sectors.
+
+Other sectors such as fire and fuel combustion doesnt have an impact as big as mobile sectors in the US' air pollution 2024.
+
+fire sector is the second largest contributor in the US air pollution 2024, implying that there were also many activities revolving around intentional burning, unintentional burning, and wildfires in US.
+
+fuel combustion is the third largest contributor in the US air pollution 2024, There were many emissions from stationary fuel combustion sources, such as power generation, industrial processes, and residential heating.
+
+Dust is the fourth largest contributor in the US air pollution 2024, various dust sources is proven to have big impact in the air pollution, including construction and road dust.
+
+Agricultural is the fifth largest contributor in the US air pollution 2024, showing emissions related to agricultural practices, such as livestock, fertilizer use, and agricultural burning.
+
+
+# PIE CHART OF ALL POLLUTANT
+```{r}
+temp <- data_mobile %>% group_by(Pollutant) %>% summarise(
+  `2019` = sum(emissions2019, na.rm=TRUE),
+  `2020` = sum(emissions2020, na.rm=TRUE),
+  `2021` = sum(emissions2021, na.rm=TRUE),
+  `2022` = sum(emissions2022, na.rm=TRUE),
+  `2023` = sum(emissions2023, na.rm=TRUE),
+  `2024` = sum(emissions2024, na.rm=TRUE)
+  )
+
+temp$avg <- rowMeans(temp[, -1], na.rm = TRUE)
+
+temp <- temp %>%
+  mutate(percentage = avg / sum(avg) * 100)
+  ggplot(temp, aes(x = "", y = avg, fill = Pollutant)) +
+  geom_bar(stat = "identity", width = 1) +
+  coord_polar(theta = "y") +
+  theme_void() +
+  labs(title = "Main Air Pollutant from Transportation Sector 2024") +
+  geom_text(aes(label = paste0(round(percentage, 1), "%")),
+  position = position_stack(vjust = 0.5), size = 4, color = "white")
+
+
+```
+
+### Pie Chart too convoluted
+
+The pie chart shows 9 pollutant with almost 80% of its pollutant is CO, while the other 8 pollutant got cramped in the 20% space. This makes it harder to read and follow because majority of the pollutant is very insignificant.
+
+
+
+
+# Detailed Information in Pollutant Concentration in persentage
+```{r}
+temp %>% 
+  mutate(percentage = round(percentage, 2)) %>% 
+  select(Pollutant, percentage) %>% 
+  print()
+```
+### Greater detail in pollutant concentration
+With the table above, we can easily assess which pollutant that bears little to no significance and classify them to a new group "Others". Here we decided that pollutant with a concentration of less than 1% be classified as "Others"
+
+From the total emission of mobile sector in 2024, 9 pollutants were found. There are 3 significant particles which are CO, NOX, and VOC. While the other pollutants bear little significant to the total emission.
+
+### These are the total pollutant persentage from highest to lowest:
+1. CO with 79.61%
+2. NOX with 11.76	
+3. VOC with 6.24	
+4. PM10-PRI with 0.92%
+5. PM25-PRI with 0.53% 
+6. NH3 with 0.49%
+7. Black Carbon with 0.21%
+8. Organic Carbon with 0.17%
+9. SO2 with 0.06%
+
+# Classify Insignificant Pollutant as "Others"
+```{r}
+temp_grouped <- temp %>%
+  mutate(Pollutant = ifelse(Pollutant %in% c("CO", "NOX", "VOC"), Pollutant, "Others")) %>%
+  group_by(Pollutant) %>%
+  summarise(
+    avg = sum(avg, na.rm = TRUE)
+  ) %>%
+  mutate(percentage = avg / sum(avg) * 100)
+
+# Print the cleaned summary
+temp_grouped %>%
+  mutate(percentage = round(percentage, 1)) %>%
+  arrange(desc(percentage)) %>%
+  print()
+```
+### Here we can see the more simplified data. It is easier to read and shows that the CO pollutant has the biggest persentage 79.6%.
+
+# Simplified Pie Chart for Better Readability (Shown in infographic poster)
+```{r}
+temp_grouped$percentage_label <- paste0(round(temp_grouped$percentage, 1), "%")
+
+ggplot(temp_grouped, aes(x = "", y = avg, fill = Pollutant)) +
+  geom_bar(stat = "identity", width = 1) + 
+  coord_polar(theta = "y") +
+  theme_void() +
+  labs(title = "Main Air Pollutant from Transportation Sector 2024") +
+  geom_text(aes(label = percentage_label),
+            position = position_stack(vjust = 0.5),
+            color = "white", size = 4)
+
+```
+
+## What are the main pollutant?
+
+Air pollution from motor vehicles contributes significantly to environmental degradation and public health issues. The major pollutants emitted from vehicles include carbon monoxide (CO), nitrogen oxides (NOx), volatile organic compounds (VOC), and a range of other minor yet harmful substances.
+
+## TOP 3 POLLUTANT:
+
+### 79.6% CO
+
+Invisible, odorless, and tasteless gas from incomplete combustion in gasoline engines (especially older vehicles). This gas binds with hemoglobins in the blood instead of oxygen, which in turn  causes headaches, dizziness, and even death in high concentration
+
+### 11.8% NOx
+
+A brownish gas with sharp and biting odor that is made from high-temperature combustion in diesel and gasoline engines. May causes lung inflammation and chronic illness
+
+### 6.2% VOC
+
+Invisible gases with strong gasoline odors thats come from evaporated fuel and vehicle exhaust. May cause chronic respiratory diseases
+
+### 2.4% OTHERS
+
+Consist of many small portion of pollutant such as:
+
+1. Black Carbon (BC): Produced from incomplete combustion of fossil fuel. It contributes to climate change and can cause cardiovascular and respiratory issues.
+
+2. Ammonia (NH3): Released from catalytic converters, it can react with other compounds to form secondary particulates.
+
+3. Organic Carbon (OC): Consists of various organic compounds that can affect human health and visibility.
+
+4. Particulate Matter (PM10-PRI  and PM25-PRI): These fine particles can penetrate deep into the lungs and bloodstream, leading to serious health conditions such as heart disease, lung cancer, and reduced lung function.
+
+5. Sulfur Dioxide (SO2): While less common in modern vehicles, SO2 is still present in emissions from certain fuel types and contributes to acid rain and respiratory problems.
+
+
+# Bar Chart for the Air Pollution in the US throughout the year 2019-2024 (shown in infographic poster)
+```{r}
+df = data.frame( 
+    Tahun = c("2019", "2020", "2021", "2022", "2023", "2024"),
+    Total = c(sum(data_mobile$emissions2019, na.rm = TRUE), 
+              sum(data_mobile$emissions2020, na.rm = TRUE),
+              sum(data_mobile$emissions2021, na.rm = TRUE),
+              sum(data_mobile$emissions2022, na.rm = TRUE),
+              sum(data_mobile$emissions2023, na.rm = TRUE),
+              sum(data_mobile$emissions2024, na.rm = TRUE))
+  )
+
+
+ggplot(df, aes(x = Tahun, y = Total, fill=Tahun)) + 
+geom_col() + 
+scale_fill_manual(
+  values = c("2019" = "red", "2020" = "gray", "2021" = "gray",
+             "2022" = "gray", "2023" = "gray", "2024" = "gray")
+)+ guides(fill = FALSE)
+
+
+```
+
+### What can we see above?
+
+The air pollution in US throughout the year 2019-2024 have slowly but steadily declined. 2020 being more significant due to Covid-19 Lockdown and 2021 rise a little due to new normal activities. from 2021 onwards, the air pollution keeps declining at a consistent pace but still bears huge emissions over 2.9 tonnes. The data clearly indicates that 2019 had the highest recorded pollution levels, exceeding 35,000,000 tonnes. While 2020 saw a notable reduction, subsequent years show a more gradual but continuous decrease in emissions, with 2024 reaching the lowest point in this period, just below 30,000,000 tonnes.
+
+# Additional Information
+```{r}
+df = data.frame( 
+    Tahun = c("2019", "2020", "2021", "2022", "2023", "2024"),
+    Total = c(sum(data_all$emissions2019, na.rm = TRUE), 
+              sum(data_all$emissions2020, na.rm = TRUE),
+              sum(data_all$emissions2021, na.rm = TRUE),
+              sum(data_all$emissions2022, na.rm = TRUE),
+              sum(data_all$emissions2023, na.rm = TRUE),
+              sum(data_all$emissions2024, na.rm = TRUE))
+  )
+
+
+ggplot(df, aes(x = Tahun, y = Total, fill=Tahun)) + 
+geom_col() + 
+scale_fill_manual(
+  values = c("2019" = "red", "2020" = "gray", "2021" = "gray",
+             "2022" = "gray", "2023" = "gray", "2024" = "gray")
+)+ guides(fill = FALSE)
+
+
+```
+
+### What does this mean?
+
+This is just to prove that air pollution emission as a whole didnt decline and only fell short in 2023-2024. This shows that only the transporation section that have a steady decline over the years. 
+
+
+# Conclusion
+
+### We have made great progress to fight for our cleaner air. The data shows the downward trend of US transportation emissions from 2019 to 2024. Even though the numbers are declining, The air pollutant still has a massive 2.9 million tons of emission. We are the most important part to ensure a healthier future free from air pollution. Lets build a healthier future by creating a big difference from small actions such as:
+
+### 1. Using public transit (EV if possible), walking, or biking more often
+
+### 2. considering an EV for your vehicle
+
+### 3. Maintain your current car to reduce emission
+
+# Together, we can make a difference and create a world with cleaner air for everyone!
+
+### Thank you for reading this documentation up until the end, we very much appreciate it.

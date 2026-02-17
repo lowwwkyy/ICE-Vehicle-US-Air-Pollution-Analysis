@@ -1,0 +1,14 @@
+# R
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# LaTeX auxiliary files
+*.aux
+*.log
+*.out
+
+# OS files
+.DS_Store
+Thumbs.db
